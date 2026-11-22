@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account · SpendWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/lucide@0.462.0"></script>
+</head>
+<body>
+  <div class="auth">
+    <aside class="auth-brand">
+      <div class="logo"><span class="logo-mark"><i data-lucide="wallet" class="ic"></i></span> SpendWise</div>
+      <div>
+        <h1>Start tracking in under a minute.</h1>
+        <p>Create a free account, set your monthly budget, and add your first expense.</p>
+        <div class="auth-points">
+          <div><i data-lucide="lock" class="ic"></i> Your data is private to your account</div>
+          <div><i data-lucide="bell-ring" class="ic"></i> Budget alerts at 80% and when you go over</div>
+          <div><i data-lucide="trending-up" class="ic"></i> Six-month spending trend</div>
+        </div>
+      </div>
+      <small style="color:var(--navy-text)">Built for students on a budget.</small>
+    </aside>
+    <main class="auth-panel">
+      <div class="auth-card">
+        <h2>Create your account</h2>
+        <p>It only takes a few details.</p>
+        <div id="msg" role="alert"></div>
+        <form id="register-form" novalidate>
+          <div class="field"><label for="name">Full name</label><input id="name" type="text" autocomplete="name" placeholder="Alex Morgan" required></div>
+          <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@college.edu" required></div>
+          <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required></div>
+          <div class="field"><label for="confirm">Confirm password</label><input id="confirm" type="password" autocomplete="new-password" placeholder="Repeat your password" required></div>
+          <button class="btn btn-primary btn-block" type="submit" id="submit">Create account</button>
+        </form>
+        <div class="auth-foot">Already have an account? <a href="/login.html">Log in</a></div>
+      </div>
+    </main>
+  </div>
+  <script src="/js/auth.js"></script>
+</body>
+</html>

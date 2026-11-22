@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · SpendWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/lucide@0.462.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="logo"><span class="logo-mark"><i data-lucide="wallet" class="ic"></i></span> SpendWise</div>
+    <nav class="nav">
+      <button data-view="dashboard" class="active"><i data-lucide="layout-dashboard" class="ic"></i> Dashboard</button>
+      <button data-view="transactions"><i data-lucide="receipt" class="ic"></i> Transactions</button>
+      <button data-view="budget"><i data-lucide="target" class="ic"></i> Budget</button>
+      <button data-view="profile"><i data-lucide="user-round" class="ic"></i> Profile</button>
+    </nav>
+    <div class="side-user">
+      <div class="avatar" id="side-avatar">?</div>
+      <div class="who"><b id="side-name">Loading…</b><small id="side-email"></small></div>
+      <button class="icon-btn" id="logout-side" title="Log out" aria-label="Log out"><i data-lucide="log-out" class="ic"></i></button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu"><i data-lucide="menu" class="ic"></i></button>
+        <div><h1 id="page-title">Dashboard</h1><p id="page-sub"></p></div>
+      </div>
+      <button class="btn btn-primary" id="add-btn"><i data-lucide="plus" class="ic"></i><span class="btn-label">Add expense</span></button>
+    </header>
+
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view">
+      <div id="dash-banner"></div>
+      <div class="stats">
+        <div class="card stat"><div class="ico red"><i data-lucide="trending-down" class="ic"></i></div><div><small>Spent this month</small><div class="num" id="s-spent">–</div></div></div>
+        <div class="card stat"><div class="ico"><i data-lucide="target" class="ic"></i></div><div><small>Monthly budget</small><div class="num" id="s-budget">–</div></div></div>
+        <div class="card stat"><div class="ico green"><i data-lucide="piggy-bank" class="ic"></i></div><div><small>Remaining</small><div class="num" id="s-remaining">–</div></div></div>
+        <div class="card stat"><div class="ico amber"><i data-lucide="receipt" class="ic"></i></div><div><small>Transactions</small><div class="num" id="s-count">–</div></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><div class="card-head"><h3>Spending by category</h3><span class="muted" id="cat-month"></span></div>
+          <div id="cat-body"></div></div>
+        <div class="card"><div class="card-head"><h3>Monthly spending trend</h3><span class="muted">Last 6 months</span></div>
+          <div class="chart-box"><canvas id="trend-chart" aria-label="Monthly spending trend"></canvas></div></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>Recent transactions</h3><button class="btn btn-ghost" data-goto="transactions">View all</button></div>
+        <div id="recent-list"></div></div>
+    </section>
+
+    <!-- Transactions -->
+    <section id="view-transactions" class="view" hidden>
+      <div class="card">
+        <div class="toolbar">
+          <label for="filter-cat" class="muted">Category</label>
+          <select id="filter-cat"></select>
+          <span class="muted" id="tx-summary" style="margin-left:auto"></span>
+        </div>
+        <div class="table-wrap" id="tx-table"></div>
+      </div>
+    </section>
+
+    <!-- Budget -->
+    <section id="view-budget" class="view" hidden>
+      <div class="grid-2" style="grid-template-columns:1fr 1fr">
+        <div class="card">
+          <h3 style="margin-bottom:14px">Set monthly budget</h3>
+          <form id="budget-form" novalidate>
+            <div class="field"><label for="b-month">Month</label><input type="month" id="b-month" required></div>
+            <div class="field"><label for="b-amount">Budget amount</label><input type="number" id="b-amount" min="0" step="0.01" placeholder="e.g. 500" required></div>
+            <button class="btn btn-primary" type="submit" id="b-save">Save budget</button>
+          </form>
+        </div>
+        <div class="card" id="budget-card"></div>
+      </div>
+    </section>
+
+    <!-- Profile -->
+    <section id="view-profile" class="view" hidden>
+      <div class="profile"><div class="card" id="profile-card"></div></div>
+    </section>
+  </main>
+</div>
+
+<!-- Expense modal -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">Add expense</h2>
+    <div id="modal-msg"></div>
+    <form id="expense-form" novalidate>
+      <div class="field"><label for="f-title">Title</label><input id="f-title" maxlength="100" placeholder="e.g. Lunch at the cafe" required></div>
+      <div class="row2">
+        <div class="field"><label for="f-amount">Amount</label><input id="f-amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
+        <div class="field"><label for="f-date">Date</label><input id="f-date" type="date" required></div>
+      </div>
+      <div class="field"><label for="f-category">Category</label><select id="f-category"></select></div>
+      <div class="field"><label for="f-desc">Description <span class="muted">(optional)</span></label><textarea id="f-desc" maxlength="500"></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="modal-cancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="modal-save">Save expense</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

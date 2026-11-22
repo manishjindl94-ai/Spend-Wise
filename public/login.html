@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · SpendWise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://unpkg.com/lucide@0.462.0"></script>
+</head>
+<body>
+  <div class="auth">
+    <aside class="auth-brand">
+      <div class="logo"><span class="logo-mark"><i data-lucide="wallet" class="ic"></i></span> SpendWise</div>
+      <div>
+        <h1>Know where your money goes.</h1>
+        <p>Track daily expenses, set a monthly budget, and see your spending habits at a glance.</p>
+        <div class="auth-points">
+          <div><i data-lucide="receipt" class="ic"></i> Log expenses in seconds</div>
+          <div><i data-lucide="target" class="ic"></i> Get warned before you overspend</div>
+          <div><i data-lucide="chart-pie" class="ic"></i> See spending by category</div>
+        </div>
+      </div>
+      <small style="color:var(--navy-text)">Built for students on a budget.</small>
+    </aside>
+    <main class="auth-panel">
+      <div class="auth-card">
+        <h2>Welcome back</h2>
+        <p>Log in to see your dashboard.</p>
+        <div id="msg" role="alert"></div>
+        <form id="login-form" novalidate>
+          <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@college.edu" required></div>
+          <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your password" required></div>
+          <button class="btn btn-primary btn-block" type="submit" id="submit">Log in</button>
+        </form>
+        <div class="auth-foot">New to SpendWise? <a href="/register.html">Create an account</a></div>
+        <div class="demo-hint">Want to look around first? <button type="button" id="fill-demo">Use the demo account</button> (demo@spendwise.com / demo1234)</div>
+      </div>
+    </main>
+  </div>
+  <script src="/js/auth.js"></script>
+</body>
+</html>
