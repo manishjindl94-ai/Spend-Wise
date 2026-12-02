@@ -51,10 +51,6 @@ if (login) {
   wire(login, '/api/auth/login', { button: 'Log in', success: 'Logged in. Redirecting…' },
     () => ({ email: $('#email').value, password: $('#password').value }),
     () => (!$('#email').value.trim() || !$('#password').value ? 'Enter your email and password.' : null));
-  $('#fill-demo').addEventListener('click', () => {
-    $('#email').value = 'demo@spendwise.com';
-    $('#password').value = 'demo1234';
-  });
 }
 
 const register = $('#register-form');

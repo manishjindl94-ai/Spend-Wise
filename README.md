@@ -1,65 +1,39 @@
-# SpendWise – Student Expense Tracker
+# SpendWise
 
-A full-stack expense tracker: register, log in, track expenses by category, set a monthly budget, and view charts.
+SpendWise is a personal finance app with a React + Vite interface and an Express API. Authentication uses bcrypt and HTTP-only session cookies. MongoDB is the application database; SQLite is retained as a read-only migration source. Use Node.js 22 or newer; `npm start` reads a local `.env` file while production process environment variables take precedence.
 
-**Stack:** HTML/CSS/vanilla JS · Node.js + Express · SQLite (better-sqlite3) · express-session + bcrypt · Chart.js · Lucide icons
+## Run locally
 
-## Run it
+Copy the tracked `.env.example` to `.env`, configure `MONGODB_URI`, `MONGODB_DB_NAME`, and `SESSION_SECRET` as described in [DEPLOYMENT.md](DEPLOYMENT.md), then run:
 
-Requires [Node.js](https://nodejs.org) 18 or newer.
-
-```bash
+```powershell
 npm install
+npm --prefix client install
+npm run build
 npm start
 ```
 
-Open **http://localhost:3000**
-
-## Demo account
-
-On the first start (empty database) a demo account with six months of sample expenses is created automatically:
-
-- Email: `demo@spendwise.com`
-- Password: `demo1234`
-
-You can also register your own account. To re-create the demo account manually, run `npm run seed`.
-To start fresh, stop the server and delete `database/spendwise.db*`.
+The production server serves the built React app and API on port 3000. During frontend development, run `npm --prefix client run dev` on port 5173; Vite proxies `/api` to port 3000.
 
 ## Features
 
-- Register / log in / log out (bcrypt hashing, session cookies)
-- Dashboard: month total, budget, remaining, transaction count, recent transactions, category doughnut chart, 6-month trend chart
-- Add, edit, delete expenses; filter by category
-- Monthly budget with a warning at 80% and an over-budget alert
-- Profile page; each user only sees their own data
+- Session-based registration, login, logout, and refresh persistence
+- Dashboard, expense transactions, income, budgets, category budgets, and analytics
+- Recurring income and expense schedules with idempotent occurrence processing
+- Savings goals with opening balances, contributions, withdrawals, and record history
+- Account-scoped CSV exports and PDF financial reports
+- MongoDB health endpoint at `/health`
+- Legacy public frontend retained at `/legacy/`
 
-## Project structure
+## Tests and migration
 
+```powershell
+npm test
+npm run migrate:dry-run
 ```
-public/        HTML, CSS, browser JS
-database/      db.js (schema, auto-created) and seed.js (demo data)
-routes/        auth, expenses, budget, dashboard API routes
-middleware/    authMiddleware.js
-server.js      Express app
-```
 
-## API summary
+The MongoDB integration suite runs only when `MONGODB_TEST_URI` is set to a disposable replica-set database URI. It creates and drops a uniquely named `spendwise_test_*` database and checks sessions, user isolation, CRUD, balances, analytics, reports, and recurring occurrence idempotency. Never set this variable to a database containing user or production records. Without it, Node reports the MongoDB integration test as skipped; pure validation, calculations, PDF/CSV, SQLite dry-run, and environment-loader tests still run locally.
 
-| Method | Route | Purpose |
-|---|---|---|
-| POST | /api/auth/register, /api/auth/login, /api/auth/logout | Authentication |
-| GET | /api/auth/me | Current user |
-| GET/POST | /api/expenses | List (optional `?category=`) / create |
-| PUT/DELETE | /api/expenses/:id | Update / delete |
-| GET/PUT | /api/budget | Get / set a month's budget |
-| GET | /api/dashboard | All dashboard statistics |
+The migration command inspects SQLite without writing to it. The live migration is separately gated behind `--execute` and requires a verified backup plus a configured MongoDB URI. Review [DEPLOYMENT.md](DEPLOYMENT.md) before running it or deploying.
 
-## Configuration (optional)
-
-- `PORT` – default 3000
-- `SESSION_SECRET` – a fixed secret for session cookies (random each start if unset)
-- Currency: change `CURRENCY` at the top of `public/js/app.js`
-
-## Notes
-
-Sessions are stored in memory, so you are logged out when the server restarts. That is fine for a local project.
+The legacy SQLite demo-seeding utility has been removed. SQLite is retained only as a migration source; tests use isolated fixtures.

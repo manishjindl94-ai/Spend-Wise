@@ -1,6 +1,8 @@
 node_modules/
+client/dist/
 .env
 .env.*
+!.env.example
 database/*.db
 database/*.db-wal
 database/*.db-shm

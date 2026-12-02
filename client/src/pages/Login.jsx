@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
+import AuthShell from '../components/auth/AuthShell.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
+
+const inputClass = 'field-control mt-2'
+
+export default function Login() {
+  const { login, user, loading } = useAuth()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  if (loading) return <AuthLoading />
+  if (user) return <Navigate to="/" replace />
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+    try {
+      await login(email.trim(), password)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <AuthShell title="Welcome back" subtitle="Log in to see your spending at a glance and pick up where you left off." footerText="New to SpendWise?" footer="Create an account" footerLink="/register">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <div role="alert" className="rounded-xl border border-expense/25 bg-expense/10 px-4 py-3 text-sm text-expense">{error}</div>}
+        <label className="block text-sm font-medium" htmlFor="email">Email address
+          <input id="email" name="email" type="email" autoComplete="email" required maxLength={120} value={email} onChange={(event) => setEmail(event.target.value)} className={inputClass} placeholder="you@example.com" />
+        </label>
+        <label className="block text-sm font-medium" htmlFor="password">Password
+          <span className="relative block">
+            <input id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className={`${inputClass} pr-12`} placeholder="Enter your password" />
+            <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:text-ink" aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+          </span>
+        </label>
+        <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+          {submitting ? 'Logging in…' : 'Log in'}
+        </button>
+      </form>
+      <p className="mt-5 text-center text-xs text-muted">Your account is protected with secure session-based authentication.</p>
+      <Link to="/register" className="sr-only">Create an account</Link>
+    </AuthShell>
+  )
+}
+
+function AuthLoading() {
+  return <div className="grid min-h-screen place-items-center bg-bg text-sm text-muted"><span className="flex items-center gap-3"><span className="size-5 animate-spin rounded-full border-2 border-brand/25 border-t-brand" />Checking your session…</span></div>
+}

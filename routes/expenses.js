@@ -1,74 +1,63 @@
 const express = require('express');
-const db = require('../database/db');
-
+const { getDb, userRef } = require('../database/mongo');
+const asyncHandler = require('../middleware/asyncHandler');
+const { validDate, amountValue, parseId, apiDoc } = require('../lib/validation');
 const router = express.Router();
 const CATEGORIES = ['Food', 'Transportation', 'Shopping', 'Education', 'Entertainment', 'Healthcare', 'Other'];
-
-function validate(body) {
-  const title = String(body.title || '').trim();
-  const amount = Number(body.amount);
-  const category = String(body.category || '');
-  const date = String(body.date || '');
-  const description = String(body.description || '').trim();
-
+function validate(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const amount = amountValue(body.amount, { min: 0.01 });
+  const category = body.category;
+  const date = body.date;
+  const description = body.description == null ? null : typeof body.description === 'string' ? body.description.trim() : undefined;
   if (!title || title.length > 100) return { error: 'Title is required (max 100 characters).' };
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9) return { error: 'Amount must be greater than 0.' };
+  if (amount === null) return { error: 'Amount must be greater than 0 and no more than 1,000,000,000.' };
   if (!CATEGORIES.includes(category)) return { error: 'Choose a valid category.' };
-  const parsed = new Date(date + 'T00:00:00Z');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-    return { error: 'Enter a valid date.' };
-  }
-  if (description.length > 500) return { error: 'Description is too long (max 500 characters).' };
-  return { value: { title, amount: Math.round(amount * 100) / 100, category, date, description: description || null } };
+  if (!validDate(date)) return { error: 'Enter a valid date.' };
+  if (description === undefined || (description && description.length > 500)) return { error: 'Description must be 500 characters or fewer.' };
+  return { value: { title, amount, category, date, description: description || null } };
 }
-
-const parseId = (req) => {
-  const id = Number(req.params.id);
-  return Number.isInteger(id) && id > 0 ? id : null;
-};
-
-router.get('/', (req, res) => {
-  const { category } = req.query;
-  if (category && category !== 'All' && !CATEGORIES.includes(category)) {
-    return res.status(400).json({ error: 'Unknown category.' });
-  }
-  const filtering = category && category !== 'All';
-  const rows = db
-    .prepare(`SELECT id, title, amount, category, date, description FROM expenses
-              WHERE user_id = ? ${filtering ? 'AND category = ?' : ''}
-              ORDER BY date DESC, id DESC`)
-    .all(...(filtering ? [req.session.userId, category] : [req.session.userId]));
-  res.json({ expenses: rows });
-});
-
-router.post('/', (req, res) => {
+router.get('/', asyncHandler(async (req, res) => {
+  const category = req.query.category;
+  if (category && category !== 'All' && !CATEGORIES.includes(category)) return res.status(400).json({ error: 'Unknown category.' });
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search.length > 100) return res.status(400).json({ error: 'Search text must be 100 characters or fewer.' });
+  const page = Number(req.query.page ?? 1), pageSize = Number(req.query.pageSize ?? 25);
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return res.status(400).json({ error: 'Invalid page or page size.' });
+  const filter = { userId: userRef(req.session.userId), ...(category && category !== 'All' ? { category } : {}), ...(search ? { title: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } } : {}) };
+  const db = getDb().collection('expenses');
+  const [expenses, total, totalRows] = await Promise.all([
+    db.find(filter).sort({ date: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+    db.countDocuments(filter),
+    db.aggregate([{ $match: filter }, { $group: { _id: null, amount: { $sum: '$amount' } } }]).toArray(),
+  ]);
+  res.json({ expenses: expenses.map(apiDoc), page, pageSize, total, totalSpent: Math.round((totalRows[0]?.amount || 0) * 100) / 100 });
+}));
+router.post('/', asyncHandler(async (req, res) => {
   const { value, error } = validate(req.body);
   if (error) return res.status(400).json({ error });
-  const info = db
-    .prepare('INSERT INTO expenses (user_id, title, amount, category, date, description) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(req.session.userId, value.title, value.amount, value.category, value.date, value.description);
-  res.status(201).json({ expense: { id: Number(info.lastInsertRowid), ...value } });
-});
-
-router.put('/:id', (req, res) => {
-  const id = parseId(req);
-  if (!id) return res.status(400).json({ error: 'Invalid expense id.' });
+  const doc = { ...value, userId: userRef(req.session.userId), createdAt: new Date(), updatedAt: new Date() };
+  const result = await getDb().collection('expenses').insertOne(doc);
+  res.status(201).json({ expense: apiDoc({ ...doc, _id: result.insertedId }) });
+}));
+router.put('/:id', asyncHandler(async (req, res) => {
+  const _id = parseId(req.params.id, require('../database/mongo'));
+  if (!_id) return res.status(400).json({ error: 'Invalid expense id.' });
   const { value, error } = validate(req.body);
   if (error) return res.status(400).json({ error });
-  const info = db
-    .prepare(`UPDATE expenses SET title = ?, amount = ?, category = ?, date = ?, description = ?
-              WHERE id = ? AND user_id = ?`)
-    .run(value.title, value.amount, value.category, value.date, value.description, id, req.session.userId);
-  if (info.changes === 0) return res.status(404).json({ error: 'Expense not found.' });
-  res.json({ expense: { id, ...value } });
-});
-
-router.delete('/:id', (req, res) => {
-  const id = parseId(req);
-  if (!id) return res.status(400).json({ error: 'Invalid expense id.' });
-  const info = db.prepare('DELETE FROM expenses WHERE id = ? AND user_id = ?').run(id, req.session.userId);
-  if (info.changes === 0) return res.status(404).json({ error: 'Expense not found.' });
+  const userId = userRef(req.session.userId);
+  const result = await getDb().collection('expenses').findOneAndUpdate({ _id, userId }, { $set: { ...value, updatedAt: new Date() } }, { returnDocument: 'after' });
+  if (!result) return res.status(404).json({ error: 'Expense not found.' });
+  res.json({ expense: apiDoc(result) });
+}));
+router.delete('/:id', asyncHandler(async (req, res) => {
+  const _id = parseId(req.params.id, require('../database/mongo'));
+  if (!_id) return res.status(400).json({ error: 'Invalid expense id.' });
+  const result = await getDb().collection('expenses').deleteOne({ _id, userId: userRef(req.session.userId) });
+  if (!result.deletedCount) return res.status(404).json({ error: 'Expense not found.' });
   res.json({ ok: true });
-});
-
+}));
 module.exports = router;
+module.exports.validate = validate;
+module.exports.CATEGORIES = CATEGORIES;

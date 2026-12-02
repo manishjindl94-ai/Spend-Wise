@@ -1,0 +1,52 @@
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse 78rem 52rem at 100% 0%, color-mix(in srgb, var(--brand) 29%, transparent), transparent 68%),
+    radial-gradient(ellipse 72rem 50rem at 49% 31%, color-mix(in srgb, var(--brand-strong) 17%, transparent), transparent 72%),
+    radial-gradient(ellipse 74rem 50rem at 21% 76%, color-mix(in srgb, var(--brand-lavender) 12%, transparent), transparent 76%),
+    radial-gradient(ellipse 62rem 42rem at 87% 87%, color-mix(in srgb, var(--chart-purple) 12%, transparent), transparent 74%),
+    linear-gradient(135deg, color-mix(in srgb, var(--bg) 90%, var(--brand-strong)), var(--bg) 52%, color-mix(in srgb, var(--bg) 92%, var(--brand)));
+}
+
+.app-shell::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: radial-gradient(ellipse 70rem 38rem at 86% 22%, color-mix(in srgb, var(--brand-lavender) 8%, transparent), transparent 74%);
+}
+
+.app-content { min-width: 0; }
+.app-chart { min-width: 0; }
+.kpi-grid, .dashboard-charts { position: relative; isolation: isolate; }
+.kpi-grid::before, .dashboard-charts::before {
+  position: absolute;
+  z-index: 0;
+  inset: -1.5rem -2rem;
+  background: radial-gradient(ellipse at 84% 34%, color-mix(in srgb, var(--brand) 13%, transparent), transparent 58%), radial-gradient(ellipse at 20% 62%, color-mix(in srgb, var(--chart-cyan) 5%, transparent), transparent 60%);
+  filter: blur(20px);
+  pointer-events: none;
+}
+.dashboard-welcome::after { position: absolute; z-index: 0; inset: -35% -5% auto auto; width: min(56rem, 92%); height: 150%; background: radial-gradient(ellipse at 75% 45%, color-mix(in srgb, var(--brand-lavender) 16%, transparent), transparent 67%); filter: blur(14px); content: ''; pointer-events: none; }
+.dashboard-welcome > * { position: relative; z-index: 1; }
+.kpi-grid > *, .dashboard-charts > * { position: relative; z-index: 1; }
+
+.chart-frame { width: 100%; min-width: 0; }
+.chart-empty-state { display: grid; min-height: 220px; place-items: center; padding: 1rem; text-align: center; color: var(--muted); font-size: .875rem; }
+.transaction-list { margin: -.25rem -0.25rem 0; }
+.transaction-item { border: 1px solid transparent; border-bottom-color: color-mix(in srgb, var(--line) 64%, transparent); padding: .75rem; }
+.transaction-item:last-child { border-bottom-color: transparent; }
+.transaction-item:hover { border-color: color-mix(in srgb, var(--brand) 24%, transparent); background: color-mix(in srgb, var(--brand) 8%, var(--surface-2)); }
+.transaction-amount { min-width: 7rem; border-radius: .75rem; padding: .5rem .65rem; text-align: right; background: color-mix(in srgb, var(--surface-2) 72%, transparent); }
+
+@media (max-width: 639px) {
+  .app-chart .recharts-cartesian-axis-tick-value, .chart-frame .recharts-cartesian-axis-tick-value { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell::before { scroll-behavior: auto; }
+}
