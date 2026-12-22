@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
-const { MongoClient } = require('mongodb');
+const { MongoClient, ObjectId } = require('mongodb');
 
 const testUri = process.env.MONGODB_TEST_URI;
 
@@ -41,6 +41,22 @@ test('MongoDB replica-set API integration and user isolation', { skip: !testUri 
   const first = await request('/api/auth/register', { method: 'POST', body: { name: 'Test One', email: 'one@example.test', password: 'password-one-123' } });
   assert.equal(first.response.status, 201);
   const firstId = first.body.user.id;
+  assert.equal(first.body.user.preferredCurrency, 'USD');
+  const { getDb } = require('../database/mongo');
+  await getDb().collection('users').updateOne({ _id: new ObjectId(firstId) }, { $unset: { preferredCurrency: '' } });
+  assert.equal((await request('/api/auth/me')).body.user.preferredCurrency, 'USD', 'existing users without a preference default to USD');
+  const savedCurrency = await request('/api/settings', { method: 'PUT', body: { preferredCurrency: 'INR' } });
+  assert.equal(savedCurrency.response.status, 200);
+  assert.equal(savedCurrency.body.preferredCurrency, 'INR');
+  assert.equal((await request('/api/auth/me')).body.user.preferredCurrency, 'INR');
+  const aed = await request('/api/settings', { method: 'PUT', body: { preferredCurrency: 'AED' } });
+  assert.equal(aed.response.status, 200);
+  assert.equal(aed.body.preferredCurrency, 'AED');
+  const storedUser = await getDb().collection('users').findOne({ _id: new ObjectId(firstId) });
+  assert.equal(storedUser.preferredCurrency, 'AED');
+  assert.equal((await request('/api/auth/me')).body.user.preferredCurrency, 'AED', 'refresh restores AED');
+
+  assert.equal((await request('/api/settings', { method: 'PUT', body: { preferredCurrency: 'NZD' } })).response.status, 400);
   const tooLongUtf8Password = await request('/api/auth/register', { method: 'POST', body: { name: 'Test UTF8', email: 'utf8@example.test', password: '😀'.repeat(19) } });
   assert.equal(tooLongUtf8Password.response.status, 400);
   assert.match(tooLongUtf8Password.body.error, /72 bytes.*UTF-8/);
@@ -48,10 +64,16 @@ test('MongoDB replica-set API integration and user isolation', { skip: !testUri 
   const expense = await request('/api/expenses', { method: 'POST', body: { title: 'Test lunch', amount: 25, category: 'Food', date: '2025-03-01' } });
   assert.equal(expense.response.status, 201);
   const expenseId = expense.body.expense.id;
+  assert.equal((await request('/api/settings', { method: 'PUT', body: { preferredCurrency: 'CAD' } })).body.preferredCurrency, 'CAD');
+  const amountAfterCurrencyChange = await request('/api/expenses');
+  assert.equal(amountAfterCurrencyChange.body.expenses[0].amount, 25, 'currency preference must not change stored numerical amounts');
+  assert.equal((await request('/api/settings', { method: 'PUT', body: { preferredCurrency: 'INR' } })).body.preferredCurrency, 'INR');
   assert.equal((await request('/api/expenses?page=1&pageSize=1')).body.total, 1);
   assert.equal((await request('/api/expenses?page=1&pageSize=1000')).response.status, 400);
   const second = await request('/api/auth/register', { method: 'POST', body: { name: 'Test Two', email: 'two@example.test', password: 'password-two-123' } });
   assert.equal(second.response.status, 201);
+  assert.equal(second.body.user.preferredCurrency, 'USD');
+  assert.equal((await request('/api/settings', { method: 'PUT', body: { preferredCurrency: 'EUR' } })).body.preferredCurrency, 'EUR');
   assert.notEqual(second.body.user.id, firstId);
   const secondId = second.body.user.id;
   assert.equal((await request('/api/expenses')).body.total, 0);
@@ -70,7 +92,9 @@ test('MongoDB replica-set API integration and user isolation', { skip: !testUri 
   const contributionId = contribution.body.contribution.id;
   assert.equal((await request(`/api/goals/${goalId}/contributions/${contributionId}`, { method: 'PUT', body: { type: 'contribution', amount: 15, date: '2025-03-02' } })).body.goal.saved_amount, 25);
   assert.equal((await request(`/api/goals/${goalId}/contributions/${contributionId}`, { method: 'DELETE' })).body.goal.saved_amount, 10);
-  await request('/api/auth/login', { method: 'POST', body: { email: 'one@example.test', password: 'password-one-123' } });
+  const firstLoginAgain = await request('/api/auth/login', { method: 'POST', body: { email: 'one@example.test', password: 'password-one-123' } });
+  assert.equal(firstLoginAgain.body.user.preferredCurrency, 'INR');
+  assert.equal((await request('/api/auth/me')).body.user.preferredCurrency, 'INR');
   const outsiderGoal = await request(`/api/goals/${goalId}/contributions`);
   assert.equal(outsiderGoal.response.status, 404);
   assert.equal((await request('/api/analytics?from=2025-03-01&to=2025-03-31')).body.totals.expenses, 25);
@@ -80,13 +104,13 @@ test('MongoDB replica-set API integration and user isolation', { skip: !testUri 
   const csvReport = await request('/api/reports/csv?type=transactions&month=3&year=2025');
   assert.match(csvReport.body, /Test lunch/);
   assert.match(csvReport.body, /Test pay/);
+  assert.match(csvReport.body, /Currency/);
+  assert.match(csvReport.body, /INR/);
   const pdfReport = await request('/api/reports/pdf?month=3&year=2025');
   assert.match(pdfReport.body, /^%PDF-/);
   assert.equal((await request('/health')).body.status, 'ok');
-  const { getDb } = require('../database/mongo');
   const persistedSession = await getDb().collection('sessions').findOne({});
   assert.ok(persistedSession, 'authentication should persist the session in MongoDB');
-  const { ObjectId } = require('mongodb');
   const { processDueSchedules } = require('../services/recurringProcessor');
   const dashboardScheduleId = new ObjectId(), secondUserId = new ObjectId(secondId);
   const dueDate = new Date().toISOString().slice(0, 10);

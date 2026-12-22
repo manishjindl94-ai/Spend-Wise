@@ -42,6 +42,7 @@ function installRoutes() {
   app.use('/api/auth/login', authLimiter);
   app.use('/api/auth/register', authLimiter);
   app.use('/api/auth', require('./routes/auth'));
+  app.use('/api/settings', requireAuth, require('./routes/settings'));
   app.use('/api/expenses', requireAuth, require('./routes/expenses'));
   app.use('/api/budget', requireAuth, require('./routes/budget'));
   app.use('/api/dashboard', requireAuth, require('./routes/dashboard'));

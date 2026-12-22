@@ -3,6 +3,7 @@ const bcrypt = require('bcrypt');
 const { getDb, objectId } = require('../database/mongo');
 const { requireAuth } = require('../middleware/authMiddleware');
 const asyncHandler = require('../middleware/asyncHandler');
+const { validatePreferredCurrency } = require('./settings');
 
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,7 +19,7 @@ function beginSession(req, res, user, status = 200) {
     req.session.userId = String(user._id);
     req.session.save((saveError) => {
       if (saveError) return res.status(500).json({ error: 'Could not save the session.' });
-      res.status(status).json({ user: { id: String(user._id), name: user.name, email: user.email } });
+    res.status(status).json({ user: { id: String(user._id), name: user.name, email: user.email, preferredCurrency: validatePreferredCurrency(user.preferredCurrency) || 'USD' } });
     });
   });
 }
@@ -33,7 +34,7 @@ router.post('/register', asyncHandler(async (req, res) => {
   const users = getDb().collection('users');
   if (await users.findOne({ email }, { projection: { _id: 1 } })) return res.status(409).json({ error: 'An account with this email already exists.' });
   const now = new Date();
-  const user = { name, email, password: await bcrypt.hash(password, 10), createdAt: now, updatedAt: now };
+  const user = { name, email, password: await bcrypt.hash(password, 10), preferredCurrency: 'USD', createdAt: now, updatedAt: now };
   try { user._id = (await users.insertOne(user)).insertedId; }
   catch (error) { if (error.code === 11000) return res.status(409).json({ error: 'An account with this email already exists.' }); throw error; }
   beginSession(req, res, user, 201);
@@ -53,7 +54,7 @@ router.post('/logout', (req, res) => req.session.destroy((err) => {
 }));
 router.get('/me', requireAuth, asyncHandler(async (req, res) => {
   const user = await getDb().collection('users').findOne({ _id: objectId(req.session.userId) }, { projection: { password: 0 } });
-  res.json({ user: { id: String(user._id), name: user.name, email: user.email, created_at: user.createdAt } });
+  res.json({ user: { id: String(user._id), name: user.name, email: user.email, preferredCurrency: validatePreferredCurrency(user.preferredCurrency) || 'USD', created_at: user.createdAt } });
 }));
 module.exports = router;
 module.exports.validatePassword = validatePassword;

@@ -12,9 +12,10 @@ const { validate: validateExpense, CATEGORIES: EXPENSE_ROUTE_CATEGORIES } = requ
 const { validBody: validateCategoryBudget } = require('../routes/categoryBudgets');
 const { validate: validateSchedule } = require('../routes/recurring');
 const { validatePassword } = require('../routes/auth');
+const { SUPPORTED_CURRENCIES, validatePreferredCurrency } = require('../routes/settings');
 const reports = require('../routes/reports');
 const { nextDate } = require('../services/recurringProcessor');
-const { buildPdfReport } = require('../services/pdfReport');
+const { buildPdfReport, formatMoney } = require('../services/pdfReport');
 
 test('dashboard calculations return finite totals for missing, positive and negative cash flow', () => {
   assert.deepEqual(calculateSummary({ month: 1, year: 2025 }), { month: 1, year: 2025, income: 0, spent: 0, budget: 0, remaining: 0, net: 0, savingsRate: null, percent: 0, count: 0 });
@@ -51,6 +52,28 @@ test('registration password validation enforces bcrypt UTF-8 byte length', () =>
   assert.match(validatePassword('short'), /at least 8 characters/);
 });
 
+test('currency preference accepts only supported ISO currencies', async () => {
+  assert.deepEqual(SUPPORTED_CURRENCIES, ['USD', 'INR', 'EUR', 'GBP', 'AED', 'JPY', 'CAD', 'AUD']);
+  for (const currency of SUPPORTED_CURRENCIES) assert.equal(validatePreferredCurrency(currency), currency);
+  for (const value of ['usd', 'NZD', '', null, undefined]) assert.equal(validatePreferredCurrency(value), null);
+  const formatMod = await import('../client/src/lib/format.js');
+  try {
+    for (const currency of SUPPORTED_CURRENCIES) {
+      formatMod.setCurrency(currency);
+      assert.equal(formatMod.CURRENCY, currency);
+      assert.equal(typeof formatMod.money(1234.56), 'string');
+    }
+    formatMod.setCurrency('JPY');
+    assert.equal(formatMod.money(1234.56), '¥1,235');
+    formatMod.setCurrency('INR');
+    assert.equal(formatMod.money(1234.56), '₹1,234.56');
+    formatMod.setCurrency('unsupported');
+    assert.equal(formatMod.CURRENCY, 'USD');
+  } finally {
+    formatMod.setCurrency('USD');
+  }
+});
+
 test('report date range and CSV escape cover quoting, commas and spreadsheet formulas', () => {
   assert.deepEqual(reports.range({ year:'2024' }), { from:'2024-01-01', to:'2024-12-31' });
   assert.deepEqual(reports.range({ from:'2024-02-01', to:'2024-02-29' }), { from:'2024-02-01', to:'2024-02-29' });
@@ -64,6 +87,12 @@ test('report date range and CSV escape cover quoting, commas and spreadsheet for
   assert.equal(reports.csvDate(new Date('2025-03-01T00:00:00.000Z')), '2025-03-01');
   assert.equal(reports.MAX_CSV_ROWS, 25000);
   assert.equal(reports.MAX_PDF_TRANSACTIONS, 10000);
+});
+
+test('PDF currency labels use currency codes and currency-specific precision', () => {
+  assert.equal(formatMoney(1234.56, 'USD'), 'USD 1,234.56');
+  assert.equal(formatMoney(1234.56, 'JPY'), 'JPY 1,235');
+  assert.equal(formatMoney(1234.56, 'AED'), 'AED 1,234.56');
 });
 
 test('expense categories and formatters exclude income categories and guard invalid numbers', async () => {

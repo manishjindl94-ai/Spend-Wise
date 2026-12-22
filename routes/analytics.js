@@ -4,6 +4,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { validDate } = require('../lib/validation');
 const router = express.Router();
 const { formatPercent, formatMoney } = require('../lib/formatNumbers');
+const { validatePreferredCurrency } = require('./settings');
 const round = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) / 100 : 0);
 const INCOME_ONLY_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Rental Income'];
 const pctChange = (current, previous) => (previous === 0 ? null : round(((current - previous) / Math.abs(previous)) * 1000) / 10);
@@ -42,6 +43,8 @@ router.get('/', asyncHandler(async (req, res) => {
   const range = validateRange(req.query);
   if (!range) return res.status(400).json({ error: 'Choose a valid date range of 10 years or less.' });
   const userId = userRef(req.session.userId), db = getDb();
+  const user = await db.collection('users').findOne({ _id: userId }, { projection: { preferredCurrency: 1 } });
+  const currency = validatePreferredCurrency(user?.preferredCurrency) || 'USD';
   const totals = await totalsFor(db, userId, range.from, range.to);
   const net = round(totals.income - totals.expenses);
   const savingsRate = totals.income > 0 ? round(net / totals.income * 1000) / 10 : null;
@@ -73,7 +76,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const changePercent = pctChange(totals.expenses, previous.expenses);
   const expenseCategoriesOut = expenseCategories.map((row) => ({ category: row._id, total: round(row.total) }));
   const incomeCategoriesOut = incomeCategories.map((row) => ({ category: row._id, total: round(row.total) }));
-  const insights = buildInsights({ totals, net, savingsRate, changePercent, expenseCategories: expenseCategoriesOut });
+  const insights = buildInsights({ totals, net, savingsRate, changePercent, expenseCategories: expenseCategoriesOut, currency });
   res.json({
     range: { from: range.from, to: range.to },
     totals: { ...totals, net, savingsRate },

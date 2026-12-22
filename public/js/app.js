@@ -2,7 +2,8 @@
 const CATEGORIES = ['Food', 'Transportation', 'Shopping', 'Education', 'Entertainment', 'Healthcare', 'Other'];
 const CAT_COLORS = { Food: '#f59e0b', Transportation: '#3b82f6', Shopping: '#ec4899', Education: '#7c3aed', Entertainment: '#14b8a6', Healthcare: '#ef4444', Other: '#94a3b8' };
 const CAT_ICONS = { Food: 'utensils', Transportation: 'bus', Shopping: 'shopping-bag', Education: 'graduation-cap', Entertainment: 'clapperboard', Healthcare: 'heart-pulse', Other: 'ellipsis' };
-const CURRENCY = 'USD'; // change to 'INR', 'EUR', 'GBP'... to switch currency
+const SUPPORTED_CURRENCIES = ['USD', 'INR', 'EUR', 'GBP', 'AED', 'JPY', 'CAD', 'AUD'];
+let CURRENCY = 'USD';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TITLES = {
   dashboard: ['Dashboard', 'Your spending this month'],
@@ -13,6 +14,11 @@ const TITLES = {
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const percentFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false });
+const percent = (n) => {
+  const formatted = percentFormatter.format(Number.isFinite(Number(n)) ? Number(n) : 0);
+  return (formatted === '-0' ? '0' : formatted) + '%';
+};
 const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: CURRENCY }).format(n || 0);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icons = () => window.lucide && lucide.createIcons();
@@ -121,8 +127,8 @@ async function loadDashboard() {
 function destroyChart(k) { if (charts[k]) { charts[k].destroy(); charts[k] = null; } }
 
 function budgetBanner(s) {
-  if (s.status === 'exceeded') return `<div class="banner exceeded"><i data-lucide="triangle-alert" class="ic"></i>You are over budget by ${money(Math.abs(s.remaining))} this month (${Math.round(s.percent)}% of ${money(s.budget)}).</div>`;
-  if (s.status === 'warning') return `<div class="banner warning"><i data-lucide="bell-ring" class="ic"></i>Heads up: you have used ${Math.round(s.percent)}% of your ${money(s.budget)} budget. ${money(s.remaining)} left.</div>`;
+  if (s.status === 'exceeded') return `<div class="banner exceeded"><i data-lucide="triangle-alert" class="ic"></i>You are over budget by ${money(Math.abs(s.remaining))} this month (${percent(s.percent)} of ${money(s.budget)}).</div>`;
+  if (s.status === 'warning') return `<div class="banner warning"><i data-lucide="bell-ring" class="ic"></i>Heads up: you have used ${percent(s.percent)} of your ${money(s.budget)} budget. ${money(s.remaining)} left.</div>`;
   if (s.status === 'none') return `<div class="banner warning"><i data-lucide="target" class="ic"></i>No budget set for this month. <a href="#" data-goto="budget" style="margin-left:4px;color:inherit;font-weight:800">Set one now</a></div>`;
   return '';
 }
@@ -176,7 +182,7 @@ async function loadBudget() {
       $('#budget-card').innerHTML = `<div class="card-head"><h3>${label}</h3><span class="pill" style="${b.status === 'exceeded' ? 'background:var(--red-soft);color:var(--red)' : b.status === 'warning' ? 'background:var(--amber-soft);color:var(--amber)' : 'background:var(--green-soft);color:var(--green)'}">${b.status === 'exceeded' ? 'Over budget' : b.status === 'warning' ? 'Nearly there' : 'On track'}</span></div>
         ${budgetBanner(b).replace('banner', 'banner" style="margin-top:0;margin-bottom:16px').replace(/<a [^>]*>.*?<\/a>/, '')}
         <div class="progress ${b.status}" role="progressbar" aria-valuenow="${Math.round(b.percent)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${w}%"></i></div>
-        <p class="muted" style="margin:8px 0 18px">${Math.round(b.percent)}% of budget used</p>
+        <p class="muted" style="margin:8px 0 18px">${percent(b.percent)} of budget used</p>
         <div class="kv" style="grid-template-columns:1fr auto"><span>Budget</span><b>${money(b.budget)}</b></div>
         <div class="kv" style="grid-template-columns:1fr auto"><span>Spent</span><b>${money(b.spent)}</b></div>
         <div class="kv" style="grid-template-columns:1fr auto"><span>Remaining</span><b class="${b.remaining >= 0 ? 'num pos' : 'num neg'}" style="font-size:inherit">${money(b.remaining)}</b></div>`;
@@ -193,10 +199,47 @@ async function loadProfile() {
   $('#profile-card').innerHTML = loading();
   try {
     const { user: u } = await api('/api/auth/me');
+    CURRENCY = SUPPORTED_CURRENCIES.includes(u.preferredCurrency) ? u.preferredCurrency : 'USD';
+    user = u;
     const since = (u.created_at || '').slice(0, 10);
     $('#profile-card').innerHTML = `<div class="profile-head"><div class="avatar">${esc(u.name.charAt(0).toUpperCase())}</div><div><h3 style="font-size:20px">${esc(u.name)}</h3><p class="muted">${esc(u.email)}</p></div></div>
       <div style="margin-top:20px"><div class="kv"><span>Name</span><b>${esc(u.name)}</b></div><div class="kv"><span>Email</span><b>${esc(u.email)}</b></div>${since ? `<div class="kv"><span>Member since</span><b>${prettyDate(since)}</b></div>` : ''}</div>
-      <button class="btn btn-danger" id="logout-btn" style="margin-top:8px"><i data-lucide="log-out" class="ic"></i> Log out</button>`;
+      <div class="field" style="margin-top:16px"><label for="legacy-currency">Application currency</label>
+        <select id="legacy-currency">${SUPPORTED_CURRENCIES.map(code => '<option value="' + code + '">' + code + '</option>').join('')}</select>
+      </div>
+      <div id="legacy-currency-confirm" hidden>
+        <p class="muted">Changing currency relabels existing amounts. Their numerical values are not converted.</p>
+        <div class="modal-actions"><button class="btn btn-ghost" id="currency-cancel">Cancel</button><button class="btn btn-primary" id="currency-confirm">Confirm change</button></div>
+      </div>
+      <button class="btn btn-danger" id="logout-btn"  style="margin-top:8px"><i data-lucide="log-out" class="ic"></i> Log out</button>`;
+    const select = $('#legacy-currency');
+    const confirmation = $('#legacy-currency-confirm');
+    select.value = CURRENCY;
+    select.addEventListener('change', () => { confirmation.hidden = select.value === CURRENCY; });
+    $('#currency-cancel').addEventListener('click', () => {
+      select.value = CURRENCY;
+      confirmation.hidden = true;
+    });
+    $('#currency-confirm').addEventListener('click', async () => {
+      const next = select.value;
+      select.disabled = true;
+      $('#currency-confirm').disabled = true;
+      $('#currency-cancel').disabled = true;
+      try {
+        const result = await api('/api/settings', { method: 'PUT', body: { preferredCurrency: next } });
+        CURRENCY = result.preferredCurrency;
+        user.preferredCurrency = CURRENCY;
+        toast('Application currency updated.');
+      } catch (err) {
+        select.value = CURRENCY;
+        toast(err.message, 'error');
+      } finally {
+        select.disabled = false;
+        $('#currency-confirm').disabled = false;
+        $('#currency-cancel').disabled = false;
+        confirmation.hidden = true;
+      }
+    });
     $('#logout-btn').addEventListener('click', logout);
     icons();
   } catch (err) {
@@ -284,7 +327,7 @@ async function init() {
   $('#f-category').innerHTML = cats;
   $('#filter-cat').innerHTML = '<option value="All">All categories</option>' + cats;
 
-  try { user = (await api('/api/auth/me')).user; } catch { return; }
+  try { user = (await api('/api/auth/me')).user; CURRENCY = SUPPORTED_CURRENCIES.includes(user.preferredCurrency) ? user.preferredCurrency : 'USD'; } catch { return; }
   $('#side-name').textContent = user.name;
   $('#side-email').textContent = user.email;
   $('#side-avatar').textContent = user.name.charAt(0).toUpperCase();

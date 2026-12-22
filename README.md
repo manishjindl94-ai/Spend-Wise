@@ -18,7 +18,10 @@ The production server serves the built React app and API on port 3000. During fr
 ## Features
 
 - Session-based registration, login, logout, and refresh persistence
-- Dashboard, expense transactions, income, budgets, category budgets, and analytics
+- Dashboard, budgets, category budgets, and analytics
+- Unified Transactions page with All, Expenses, and Income filters
+- User-configurable multi-currency display preferences that persist across login and refresh. Changing currency relabels amounts without converting their numerical values.
+- MongoDB-backed persistence for financial data and account preferences
 - Recurring income and expense schedules with idempotent occurrence processing
 - Savings goals with opening balances, contributions, withdrawals, and record history
 - Account-scoped CSV exports and PDF financial reports
