@@ -39,21 +39,21 @@ router.get('/', asyncHandler(async (req, res) => {
   const first = `${sixMonthsBack.getFullYear()}-${pad(sixMonthsBack.getMonth() + 1)}-01`;
   const monthly = await db.collection('expenses').aggregate([
     { $match: { userId, date: { $gte: first } } },
-    { $group: { _id: { $substrBytes: ['$date', 0, 7] }, expenses: { $sum: '$amount' } } },
+    { $group: { _id: { $substrBytes: ['$date', 0, 7] }, expenses: { $sum: '$amount' }, count: { $sum: 1 } } },
   ]).toArray();
   const incomeMonthly = await db.collection('incomes').aggregate([
     { $match: { userId, date: { $gte: first } } },
-    { $group: { _id: { $substrBytes: ['$date', 0, 7] }, income: { $sum: '$amount' } } },
+    { $group: { _id: { $substrBytes: ['$date', 0, 7] }, income: { $sum: '$amount' }, count: { $sum: 1 } } },
   ]).toArray();
   const totalsByMonth = new Map();
-  for (const item of monthly) totalsByMonth.set(item._id, { expenses: round(item.expenses), income: 0 });
-  for (const item of incomeMonthly) totalsByMonth.set(item._id, { ...(totalsByMonth.get(item._id) || { expenses: 0 }), income: round(item.income) });
+  for (const item of monthly) totalsByMonth.set(item._id, { expenses: round(item.expenses), income: 0, expenseCount: item.count, incomeCount: 0 });
+  for (const item of incomeMonthly) totalsByMonth.set(item._id, { ...(totalsByMonth.get(item._id) || { expenses: 0, expenseCount: 0 }), income: round(item.income), incomeCount: item.count });
   const trend = [];
   for (let i = 5; i >= 0; i -= 1) {
     const d = new Date(year, month - 1 - i, 1);
     const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
     const item = totalsByMonth.get(key) || { income: 0, expenses: 0 };
-    trend.push({ year: d.getFullYear(), month: d.getMonth() + 1, total: round(item.expenses), expenses: round(item.expenses), income: round(item.income), net: round(item.income - item.expenses) });
+    trend.push({ year: d.getFullYear(), month: d.getMonth() + 1, total: round(item.expenses), expenses: round(item.expenses), income: round(item.income), net: round(item.income - item.expenses), expenseCount: item.expenseCount || 0, incomeCount: item.incomeCount || 0 });
   }
   const recentTransactions = [
     ...expenseRecent.map((item) => ({ ...item, type: 'expense', amount: -Math.abs(round(item.amount)) })),

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { CalendarDays, CircleCheck, CircleDollarSign, TriangleAlert } from 'lucide-react'
+import { CalendarDays, CircleCheck, Wallet, TriangleAlert } from 'lucide-react'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import Card from '../components/ui/Card.jsx'
 import ProgressBar from '../components/ui/ProgressBar.jsx'
 import AmountInput from '../components/ui/AmountInput.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { apiGet, apiRequest } from '../lib/api.js'
-import { money, percent } from '../lib/format.js'
+import { currencySymbol, money } from '../lib/format.js'
+import { budgetPercent } from '../lib/budgetFormat.js'
 import CategoryBudgetsPanel from '../components/dashboard/CategoryBudgetsPanel.jsx'
 
 const INPUT = 'field-control mt-1.5'
@@ -102,6 +103,9 @@ export default function Budgets() {
   const safeRemaining = Number.isFinite(Number(summary.remaining)) ? Number(summary.remaining) : Math.round((safeBudget - safeSpent) * 100) / 100
   const safePercent = Number.isFinite(Number(summary.percent)) ? Number(summary.percent) : safeBudget > 0 ? Math.round((safeSpent / safeBudget) * 1000) / 10 : 0
   const hasBudget = safeBudget > 0
+  const now = new Date()
+  const currentMonth = summary.year === now.getFullYear() && summary.month === now.getMonth() + 1
+  const daysLeft = currentMonth ? new Date(summary.year, summary.month, 0).getDate() - now.getDate() + 1 : null
 
   return (
     <>
@@ -116,28 +120,29 @@ export default function Budgets() {
           <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold ${status.tone}`}><StatusIcon size={16} />{status.label}</span>
         </div>
         {hasBudget ? <>
-          <div className="mt-5"><ProgressBar value={safePercent} tone={summary.status === 'exceeded' ? 'over' : summary.status === 'warning' ? 'warn' : 'ok'} label="Monthly budget used" /></div>
-          <div className="mt-2 flex justify-between text-[13px] text-muted"><span>{percent(safePercent)} used</span><span>{summary.count} {summary.count === 1 ? 'expense' : 'expenses'} this month</span></div>
+          <div className="mt-5"><ProgressBar formatValue={budgetPercent} value={safePercent} tone={summary.status === 'exceeded' ? 'over' : summary.status === 'warning' ? 'warn' : 'ok'} label="Monthly budget used" /></div>
+          <div className="mt-2 flex justify-between text-[13px] text-muted"><span>{budgetPercent(safePercent)} used</span><span>{summary.count} {summary.count === 1 ? 'expense' : 'expenses'} this month</span></div>
         </> : <p className="mt-4 rounded-xl bg-surface2 px-4 py-3 text-sm text-muted">Set a monthly budget to track your remaining amount and usage.</p>}
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-surface2 p-4"><p className="text-[13px] text-muted">Budget</p><p className="mt-1 font-display text-xl font-semibold">{hasBudget ? money(safeBudget) : 'Not set'}</p></div>
           <div className="rounded-xl bg-surface2 p-4"><p className="text-[13px] text-muted">{safeRemaining < 0 && hasBudget ? 'Overspent' : 'Remaining'}</p><p className={`mt-1 font-display text-xl font-semibold ${safeRemaining < 0 && hasBudget ? 'text-expense' : ''}`}>{hasBudget ? (safeRemaining < 0 ? `${money(Math.abs(safeRemaining))} overspent` : money(safeRemaining)) : '—'}</p></div>
-          <div className="rounded-xl bg-surface2 p-4"><p className="text-[13px] text-muted">Budget status</p><p className="mt-1 font-display text-xl font-semibold">{status.label}</p></div>
+          <div className="rounded-xl bg-surface2 p-4"><p className="text-[13px] text-muted">{daysLeft ? 'Days left · including today' : 'Expense count'}</p><p className="mt-1 font-display text-xl font-semibold">{daysLeft || summary.count}</p></div>
         </div>
       </Card>
 
       <Card variant="purple" delay={80} className="p-5 sm:p-6">
         <div className="mb-5 flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"><CircleDollarSign size={20} /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/12 text-brand"><Wallet size={20} /></span>
           <div><h2 className="font-display text-[16px] font-semibold">{hasBudget ? 'Update monthly budget' : 'Set a monthly budget'}</h2><p className="mt-0.5 text-sm text-muted">This limit applies to your expenses for {monthLabel}.</p></div>
         </div>
         <form onSubmit={saveBudget} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="block flex-1 text-sm font-medium">Budget amount
-            <span className="relative block"><span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">$</span><AmountInput name="amount" min="0" max="1000000000" step="0.01" required value={amount} onChange={(event) => { setAmount(event.target.value); setFormError(''); setSuccess('') }} className={`${INPUT} pl-8`} placeholder="0.00" /></span>
+          <label className="block flex-1 text-sm font-medium">Budget amount <span className="text-muted">({currencySymbol()})</span>
+            <AmountInput name="amount" min="0" max="1000000000" step="0.01" required value={amount} onChange={(event) => { setAmount(event.target.value); setFormError(''); setSuccess('') }} className={INPUT} placeholder="0.00" />
           </label>
           <button type="submit" disabled={saving} className="btn-primary disabled:cursor-wait disabled:opacity-60">{saving ? 'Saving…' : 'Save budget'}</button>
         </form>
+        {amount.trim() !== '' && Number.isFinite(Number(amount)) && Number(amount) >= 0 && <p className="mt-2 text-xs text-muted">Amount preview · {money(Number(amount))}</p>}
         {formError && <p role="alert" className="mt-3 rounded-xl border border-expense/25 bg-expense/10 px-4 py-3 text-sm text-expense">{formError}</p>}
         {success && <p role="status" className="mt-3 rounded-xl border border-income/25 bg-income/10 px-4 py-3 text-sm text-income">{success}</p>}
       </Card>

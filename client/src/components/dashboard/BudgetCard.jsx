@@ -2,7 +2,8 @@ import { TriangleAlert, CircleCheck } from 'lucide-react'
 import Card from '../ui/Card.jsx'
 import CategoryIcon from '../ui/CategoryIcon.jsx'
 import ProgressBar from '../ui/ProgressBar.jsx'
-import { money, percent } from '../../lib/format.js'
+import { money } from '../../lib/format.js'
+import { budgetPercent } from '../../lib/budgetFormat.js'
 
 const STATUS = {
   ok: { text: 'On track', cls: 'text-income bg-income/12', icon: CircleCheck },
@@ -31,9 +32,9 @@ export default function BudgetCard({ budget, delay = 0 }) {
           <Icon size={12} /> {s.text}
         </span>
       </div>
-      <div className="mt-3.5"><ProgressBar value={pct} tone={status} label={`${category} budget used`} /></div>
+      <div className="mt-3.5"><ProgressBar formatValue={budgetPercent} value={pct} tone={status} label={`${category} budget used`} /></div>
       <div className="mt-2 flex justify-between text-[13px] text-muted">
-        <span>{percent(pct)} used</span>
+        <span>{budgetPercent(pct)} used</span>
         <span className={left < 0 ? 'font-semibold text-expense' : ''}>{left < 0 ? `${money(-left)} overspent` : `${money(left)} remaining`}</span>
       </div>
     </Card>

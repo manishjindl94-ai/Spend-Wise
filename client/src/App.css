@@ -36,12 +36,19 @@
 .kpi-grid > *, .dashboard-charts > * { position: relative; z-index: 1; }
 
 .chart-frame { width: 100%; min-width: 0; }
+.financial-visuals { --muted: #594f68; --chart-hover-fill: rgb(15 23 42 / 4%); }
+.dark .financial-visuals { --muted: #cbbddd; --chart-hover-fill: rgb(255 255 255 / 5%); }
+.financial-visuals .recharts-wrapper { min-width: 0; }
 .chart-empty-state { display: grid; min-height: 220px; place-items: center; padding: 1rem; text-align: center; color: var(--muted); font-size: .875rem; }
 .transaction-list { margin: -.25rem -0.25rem 0; }
 .transaction-item { border: 1px solid transparent; border-bottom-color: color-mix(in srgb, var(--line) 64%, transparent); padding: .75rem; }
 .transaction-item:last-child { border-bottom-color: transparent; }
 .transaction-item:hover { border-color: color-mix(in srgb, var(--brand) 24%, transparent); background: color-mix(in srgb, var(--brand) 8%, var(--surface-2)); }
 .transaction-amount { min-width: 7rem; border-radius: .75rem; padding: .5rem .65rem; text-align: right; background: color-mix(in srgb, var(--surface-2) 72%, transparent); }
+.action-icon-button { display: inline-grid; width: 2.25rem; height: 2.25rem; flex-shrink: 0; place-items: center; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface-2); color: var(--muted); transition: background .15s, color .15s, border-color .15s; }
+.action-icon-button:hover, .action-icon-button:focus-visible { color: var(--brand); border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--surface)); }
+.action-icon-button--danger:hover, .action-icon-button--danger:focus-visible { color: var(--expense); border-color: var(--expense); background: color-mix(in srgb, var(--expense) 12%, var(--surface)); }
+.action-icon-button:disabled { opacity: .5; cursor: wait; }
 
 @media (max-width: 639px) {
   .app-chart .recharts-cartesian-axis-tick-value, .chart-frame .recharts-cartesian-axis-tick-value { font-size: 10px; }

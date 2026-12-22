@@ -11,7 +11,7 @@ import DashboardSignals from '../components/dashboard/DashboardSignals.jsx'
 import DashboardWelcome from '../components/dashboard/DashboardWelcome.jsx'
 
 export default function Overview() {
-  const { refreshUser, user } = useAuth()
+  const { refreshUser } = useAuth()
   const [dashboard, setDashboard] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -48,12 +48,12 @@ export default function Overview() {
   }
 
   return (
-    <div className="space-y-6">
-      <DashboardWelcome user={user}/>
+    <div className="financial-visuals space-y-5">
+      <DashboardWelcome/>
       <SummaryCards summary={dashboard.summary} trend={dashboard.trend} />
-      <div className="dashboard-charts grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3 [&>*]:h-full"><CashflowChart trend={dashboard.trend} /></div>
-        <div className="lg:col-span-2"><CategoryBreakdown byCategory={dashboard.byCategory} month={dashboard.summary.month} /></div>
+      <div className="dashboard-charts grid items-start gap-5 lg:grid-cols-5">
+        <div className="min-w-0 lg:col-span-3"><CashflowChart trend={dashboard.trend} /></div>
+        <div className="min-w-0 lg:col-span-2"><CategoryBreakdown byCategory={dashboard.byCategory} month={dashboard.summary.month} year={dashboard.summary.year} /></div>
       </div>
       <RecentTransactions recent={dashboard.recent} transactions={dashboard.recentTransactions} />
       <BudgetProgress summary={dashboard.summary} />
