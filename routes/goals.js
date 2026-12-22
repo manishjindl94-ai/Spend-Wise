@@ -2,14 +2,9 @@ const express = require('express');
 const { getDb, getClient, userRef } = require('../database/mongo');
 const asyncHandler = require('../middleware/asyncHandler');
 const { validDate, amountValue, parseId } = require('../lib/validation');
+const { calculateBalance } = require('../lib/goalBalances');
 const router = express.Router();
 const round = (n) => Math.round(Number(n) * 100) / 100;
-function calculateBalance(openingBalance, totals = {}) {
-  const opening = Number(openingBalance) || 0;
-  const contributed = Number(totals.contributed) || 0;
-  const withdrawn = Number(totals.withdrawn) || 0;
-  return round(opening + contributed - withdrawn);
-}
 function optionalText(value, maxLength) {
   if (value === undefined || value === null) return { value: null };
   if (typeof value !== 'string') return { error: 'Description must be text.' };
@@ -147,8 +142,8 @@ router.get('/summary', asyncHandler(async (req, res) => {
   }
   res.json({
     total_savings: round(totalSavings), total_contributed: round(totalContributed), total_withdrawn: round(totalWithdrawn),
-    completed_goals: goals.filter((goal) => (Number(goal.openingBalance) + (entriesByGoal.get(String(goal._id)) || []).reduce((sum, item) => sum + (item.type === 'contribution' ? item.amount : -item.amount), 0)) >= goal.targetAmount).length,
-    active_goals: goals.filter((goal) => (Number(goal.openingBalance) + (entriesByGoal.get(String(goal._id)) || []).reduce((sum, item) => sum + (item.type === 'contribution' ? item.amount : -item.amount), 0)) < goal.targetAmount).length,
+    completed_goals: goals.filter((goal) => round((Number(goal.openingBalance) || 0) + (entriesByGoal.get(String(goal._id)) || []).reduce((sum, item) => sum + (item.type === 'contribution' ? item.amount : -item.amount), 0)) >= goal.targetAmount).length,
+    active_goals: goals.filter((goal) => round((Number(goal.openingBalance) || 0) + (entriesByGoal.get(String(goal._id)) || []).reduce((sum, item) => sum + (item.type === 'contribution' ? item.amount : -item.amount), 0)) < goal.targetAmount).length,
     completion_history: completionHistory.map((item) => ({ ...item, date: item.date instanceof Date ? item.date.toISOString().slice(0, 10) : String(item.date).slice(0, 10) })),
     progress_over_time: [...monthly].map(([month, total]) => ({ month, total })),
     progress_timeline: [...byDate.values()],
@@ -178,7 +173,14 @@ router.put('/:id', asyncHandler(async (req, res) => {
   if (!current) return res.status(404).json({ error: 'Savings goal not found.' });
   const { saved } = await balanceOf(db, userId, current);
   if (value.target_amount < saved) return res.status(400).json({ error: 'Target amount cannot be lower than the current saved amount.' });
-  const updated = await db.collection('savingsGoals').findOneAndUpdate({ _id: id, userId, savedAmount: { $lte: value.target_amount } }, { $set: { title: value.title, targetAmount: value.target_amount, deadline: value.deadline, description: value.description, updatedAt: new Date() } }, { returnDocument: 'after' });
+  const now = new Date();
+  const version = current.ledgerVersion === undefined ? { $exists: false } : current.ledgerVersion;
+  const completedAt = saved >= value.target_amount ? current.completedAt || now : null;
+  const updated = await db.collection('savingsGoals').findOneAndUpdate(
+    { _id: id, userId, ledgerVersion: version },
+    { $set: { title: value.title, targetAmount: value.target_amount, deadline: value.deadline, description: value.description, savedAmount: saved, completedAt, updatedAt: now }, $inc: { ledgerVersion: 1 } },
+    { returnDocument: 'after' },
+  );
   if (!updated) return res.status(409).json({ error: 'Goal balance changed. Refresh and try again.' });
   res.json({ goal: apiGoal(updated, await contributionTotals(db, userId, id)) });
 }));
@@ -233,7 +235,7 @@ router.post('/:id/contributions', asyncHandler(async (req, res) => {
       const now = new Date();
       const doc = { userId, goalId: id, ...value, createdAt: now, updatedAt: now };
       const result = await db.collection('savingsContributions').insertOne(doc, { session });
-      const completedAt = saved < goal.targetAmount && next >= goal.targetAmount ? new Date(`${value.date}T00:00:00.000Z`) : goal.completedAt || null;
+      const completedAt = next >= goal.targetAmount ? goal.completedAt || new Date(`${value.date}T00:00:00.000Z`) : null;
       await updateGoalBalance(db, goal, userId, next, { completedAt }, session);
       const updatedTotals = { contributed: totals.contributed + (value.type === 'contribution' ? value.amount : 0), withdrawn: totals.withdrawn + (value.type === 'withdrawal' ? value.amount : 0) };
       response = { status: 201, body: { contribution: { id: String(result.insertedId), ...value, created_at: now.toISOString(), updated_at: now.toISOString() }, goal: apiGoal({ ...goal, savedAmount: next, completedAt }, updatedTotals) } };

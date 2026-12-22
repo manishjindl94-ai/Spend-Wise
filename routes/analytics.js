@@ -3,6 +3,7 @@ const { getDb, userRef } = require('../database/mongo');
 const asyncHandler = require('../middleware/asyncHandler');
 const { validDate } = require('../lib/validation');
 const router = express.Router();
+const { formatPercent, formatMoney } = require('../lib/formatNumbers');
 const round = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) / 100 : 0);
 const INCOME_ONLY_CATEGORIES = ['Salary', 'Freelance', 'Business', 'Investments', 'Rental Income'];
 const pctChange = (current, previous) => (previous === 0 ? null : round(((current - previous) / Math.abs(previous)) * 1000) / 10);
@@ -21,12 +22,21 @@ function validateRange(query) {
   const monthCount = (ey - sy) * 12 + em - sm + 1;
   return monthCount <= 120 ? { from, to, monthCount } : null;
 }
+function buildInsights({ totals, net, savingsRate, changePercent, expenseCategories, currency }) {
+  const insights = [];
+  if (totals.income === 0 && totals.expenses === 0) return ['No income or expenses are recorded in this date range yet.'];
+  if (expenseCategories[0]) insights.push(`${expenseCategories[0].category} is your highest expense category at ${formatMoney(expenseCategories[0].total, currency)}.`);
+  if (net < 0) insights.push(`Expenses exceeded recorded income by ${formatMoney(Math.abs(net), currency)} this period.`);
+  else if (savingsRate !== null) insights.push(`You retained ${formatPercent(savingsRate)} of recorded income after expenses in this period.`);
+  if (changePercent !== null) insights.push(`Expenses are ${formatPercent(Math.abs(changePercent))} ${changePercent > 0 ? 'higher' : changePercent < 0 ? 'lower' : 'unchanged'} than the comparable prior period.`);
+  return insights;
+}
 async function totalsFor(db, userId, from, to) {
   const [incomeRows, expenseRows] = await Promise.all([
-    db.collection('incomes').aggregate([{ $match: { userId, date: { $gte: from, $lte: to } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]).toArray(),
-    db.collection('expenses').aggregate([{ $match: { userId, date: { $gte: from, $lte: to } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]).toArray(),
+    db.collection('incomes').aggregate([{ $match: { userId, date: { $gte: from, $lte: to } } }, { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }]).toArray(),
+    db.collection('expenses').aggregate([{ $match: { userId, date: { $gte: from, $lte: to } } }, { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }]).toArray(),
   ]);
-  return { income: round(incomeRows[0]?.total ?? 0), expenses: round(expenseRows[0]?.total ?? 0) };
+  return { income: round(incomeRows[0]?.total ?? 0), expenses: round(expenseRows[0]?.total ?? 0), incomeCount: incomeRows[0]?.count || 0, expenseCount: expenseRows[0]?.count || 0 };
 }
 router.get('/', asyncHandler(async (req, res) => {
   const range = validateRange(req.query);
@@ -63,13 +73,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const changePercent = pctChange(totals.expenses, previous.expenses);
   const expenseCategoriesOut = expenseCategories.map((row) => ({ category: row._id, total: round(row.total) }));
   const incomeCategoriesOut = incomeCategories.map((row) => ({ category: row._id, total: round(row.total) }));
-  const insights = [];
-  if (totals.income === 0 && totals.expenses === 0) insights.push('No income or expenses are recorded in this date range yet.');
-  else {
-    if (expenseCategoriesOut[0]) insights.push(`${expenseCategoriesOut[0].category} is your highest expense category at ${round(expenseCategoriesOut[0].total)}.`);
-    if (savingsRate !== null) insights.push(savingsRate >= 0 ? `You retained ${savingsRate}% of recorded income after expenses in this period.` : `Expenses exceeded recorded income by ${Math.abs(savingsRate)}% of income in this period.`);
-    if (changePercent !== null) insights.push(`Expenses are ${Math.abs(changePercent)}% ${changePercent > 0 ? 'higher' : changePercent < 0 ? 'lower' : 'unchanged'} than the comparable prior period.`);
-  }
+  const insights = buildInsights({ totals, net, savingsRate, changePercent, expenseCategories: expenseCategoriesOut });
   res.json({
     range: { from: range.from, to: range.to },
     totals: { ...totals, net, savingsRate },
@@ -77,6 +81,9 @@ router.get('/', asyncHandler(async (req, res) => {
     expenseCategories: expenseCategoriesOut,
     incomeCategories: incomeCategoriesOut,
     comparison: {
+      hasPreviousData: previous.incomeCount + previous.expenseCount > 0,
+      previousIncomeCount: previous.incomeCount,
+      previousExpenseCount: previous.expenseCount,
       from: previousFrom,
       to: previousTo,
       income: previous.income,
@@ -103,3 +110,4 @@ router.get('/', asyncHandler(async (req, res) => {
 module.exports = router;
 module.exports.validateRange = validateRange;
 module.exports.shiftMonths = shiftMonths;
+module.exports.buildInsights = buildInsights;

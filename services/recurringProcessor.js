@@ -18,6 +18,9 @@ async function processSchedule(scheduleId, today, maxOccurrences = DEFAULT_MAX_O
   const db = getDb(), session = getClient().startSession(); let count = 0;
   try {
     await session.withTransaction(async () => {
+      // The driver may retry this callback after a transient transaction error.
+      // Count only the writes in the attempt that ultimately commits.
+      count = 0;
       let schedule = await db.collection('recurringTransactions').findOne({ _id: scheduleId, status: 'active' }, { session });
       let handled = 0;
       while (schedule?.status === 'active' && schedule.nextDueDate <= today && handled < maxOccurrences) {

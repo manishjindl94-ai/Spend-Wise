@@ -2,6 +2,7 @@ const express = require('express');
 const { getDb, userRef } = require('../database/mongo');
 const asyncHandler = require('../middleware/asyncHandler');
 const { validDate } = require('../lib/validation');
+const { goalsWithBalances } = require('../lib/goalBalances');
 const { buildPdfReport } = require('../services/pdfReport');
 const router = express.Router();
 const TYPES = ['transactions','income','expenses','category-spending','savings-contributions'];
@@ -48,14 +49,15 @@ async function dataFor(db,userId,period,type) {
 router.get('/preview',asyncHandler(async(req,res)=>{
   const period=range(req.query); if(!period)return res.status(400).json({error:'Choose a valid month or date range.'});
   const userId=userRef(req.session.userId),db=getDb();
-  const [expenses,incomes,budget,categories,goals]=await Promise.all([
+  const [expenses,incomes,budget,categories,rawGoals]=await Promise.all([
     db.collection('expenses').find({userId,date:{$gte:period.from,$lte:period.to}}).limit(MAX_PDF_TRANSACTIONS+1).toArray(),
     db.collection('incomes').find({userId,date:{$gte:period.from,$lte:period.to}}).limit(MAX_PDF_TRANSACTIONS+1).toArray(),
     periodBudget(db,userId,period),
     db.collection('expenses').aggregate([{$match:{userId,date:{$gte:period.from,$lte:period.to}}},{$group:{_id:'$category',amount:{$sum:'$amount'}}},{$sort:{amount:-1}}]).toArray(),
     db.collection('savingsGoals').find({userId}).sort({createdAt:-1,_id:-1}).limit(MAX_PDF_GOALS+1).toArray(),
   ]);
-  if(expenses.length+incomes.length>MAX_PDF_TRANSACTIONS||goals.length>MAX_PDF_GOALS)return tooLarge(res,'report preview');
+  if(expenses.length+incomes.length>MAX_PDF_TRANSACTIONS||rawGoals.length>MAX_PDF_GOALS)return tooLarge(res,'report preview');
+  const goals=await goalsWithBalances(db,userId,rawGoals);
   const income=incomes.reduce((s,x)=>s+x.amount,0),spent=expenses.reduce((s,x)=>s+x.amount,0);
   res.json({period,...{income,expenses:spent,net:income-spent,savingsRate:income>0?(income-spent)/income*100:null,budget,budgetMonths:((Number(period.to.slice(0,4))-Number(period.from.slice(0,4)))*12+Number(period.to.slice(5,7))-Number(period.from.slice(5,7))+1),transactionCount:incomes.length+expenses.length,categories:categories.map(x=>({category:x._id,amount:x.amount})),goals:goals.map(g=>({title:g.title,target:Number(g.targetAmount),saved:Number(g.savedAmount??g.openingBalance)||0}))}});
 }));
@@ -65,14 +67,15 @@ router.get('/csv',asyncHandler(async(req,res)=>{
   if(type==='category-spending') { const count=await db.collection('expenses').countDocuments(dateQuery); if(count>MAX_CSV_ROWS)return tooLarge(res,'CSV export'); }
   else { const collection=type==='income'?'incomes':type==='savings-contributions'?'savingsContributions':'expenses'; const count=await db.collection(collection).countDocuments(dateQuery); if(count>MAX_CSV_ROWS)return tooLarge(res,'CSV export'); if(type==='transactions'){const other=await db.collection('incomes').countDocuments(dateQuery);if(count+other>MAX_CSV_ROWS)return tooLarge(res,'CSV export');} }
   if(type==='transactions'){
-    const [expenses,incomes,budget,categories,goals]=await Promise.all([
+    const [expenses,incomes,budget,categories,rawGoals]=await Promise.all([
       db.collection('expenses').find(dateQuery).sort({date:1,_id:1}).limit(MAX_CSV_ROWS+1).toArray(),
       db.collection('incomes').find(dateQuery).sort({date:1,_id:1}).limit(MAX_CSV_ROWS+1).toArray(),
       periodBudget(db,userId,period),
-      db.collection('expenses').aggregate([{$match:{...dateQuery,category:{$nin:['Salary','Freelance','Business','Investments','Rental Income']}}},{$group:{_id:'$category',amount:{$sum:'$amount'},count:{$sum:1}}},{$sort:{amount:-1}}]).toArray(),
+      db.collection('expenses').aggregate([{$match:dateQuery},{$group:{_id:'$category',amount:{$sum:'$amount'},count:{$sum:1}}},{$sort:{amount:-1}}]).toArray(),
       db.collection('savingsGoals').find({userId}).sort({createdAt:-1,_id:-1}).limit(MAX_PDF_GOALS+1).toArray(),
     ]);
-    if(expenses.length+incomes.length>MAX_CSV_ROWS||goals.length>MAX_PDF_GOALS)return tooLarge(res,'CSV export');
+    if(expenses.length+incomes.length>MAX_CSV_ROWS||rawGoals.length>MAX_PDF_GOALS)return tooLarge(res,'CSV export');
+    const goals=await goalsWithBalances(db,userId,rawGoals);
     const totalIncome=incomes.reduce((s,x)=>s+(Number(x.amount)||0),0);
     const totalExpenses=expenses.reduce((s,x)=>s+(Number(x.amount)||0),0);
     const net=totalIncome-totalExpenses;
@@ -125,12 +128,13 @@ router.get('/pdf',asyncHandler(async(req,res)=>{
   const rangeFilter={userId,date:{$gte:period.from,$lte:period.to}};
   const [expenseCount,incomeCount]=await Promise.all([db.collection('expenses').countDocuments(rangeFilter),db.collection('incomes').countDocuments(rangeFilter)]);
   if(expenseCount+incomeCount>MAX_PDF_TRANSACTIONS)return tooLarge(res,'PDF export');
-  const [expenses,incomes,budget,categories,goals]=await Promise.all([
+  const [expenses,incomes,budget,categories,rawGoals]=await Promise.all([
     db.collection('expenses').find({userId,date:{$gte:period.from,$lte:period.to}}).sort({date:1}).limit(MAX_PDF_TRANSACTIONS+1).toArray(),db.collection('incomes').find({userId,date:{$gte:period.from,$lte:period.to}}).sort({date:1}).limit(MAX_PDF_TRANSACTIONS+1).toArray(),
     periodBudget(db,userId,period),
     db.collection('expenses').aggregate([{$match:{userId,date:{$gte:period.from,$lte:period.to}}},{$group:{_id:'$category',amount:{$sum:'$amount'}}},{$sort:{amount:-1}}]).toArray(),db.collection('savingsGoals').find({userId}).sort({createdAt:-1,_id:-1}).limit(MAX_PDF_GOALS+1).toArray(),
   ]);
-  if(expenses.length+incomes.length>MAX_PDF_TRANSACTIONS||goals.length>MAX_PDF_GOALS)return tooLarge(res,'PDF export');
+  if(expenses.length+incomes.length>MAX_PDF_TRANSACTIONS||rawGoals.length>MAX_PDF_GOALS)return tooLarge(res,'PDF export');
+  const goals=await goalsWithBalances(db,userId,rawGoals);
   const pdf=await buildPdfReport({period,expenses,incomes,budget,categories,goals});
   res.set({'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="spendwise-report-${period.from}-${period.to}.pdf"`});res.send(pdf);
 }));

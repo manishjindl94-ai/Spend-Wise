@@ -1,4 +1,5 @@
 const PDFDocument = require('pdfkit');
+const { formatPercent } = require('../lib/formatNumbers');
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
 
 function buildPdfReport({ period, expenses, incomes, budget, categories, goals }) {
@@ -9,7 +10,7 @@ function buildPdfReport({ period, expenses, incomes, budget, categories, goals }
     doc.font('Helvetica-Bold').fontSize(22).fillColor(green).text('SpendWise',{continued:true}).fillColor(ink).text('  Financial Report');doc.moveDown(.25);doc.font('Helvetica').fontSize(10).fillColor(muted).text(`${period.from} to ${period.to} · Prepared ${new Date().toISOString().slice(0,10)}`);doc.moveDown();
     const totalIncome=incomes.reduce((sum,row)=>sum+Number(row.amount||0),0),totalExpenses=expenses.reduce((sum,row)=>sum+Number(row.amount||0),0),net=totalIncome-totalExpenses;
     doc.font('Helvetica-Bold').fontSize(13).fillColor(ink).text('Financial summary');doc.moveDown(.5);
-    const savingsRate=totalIncome>0?`${(net/totalIncome*100).toFixed(1)}%`:'Unavailable (no income recorded)';
+    const savingsRate=totalIncome>0?formatPercent(net/totalIncome*100):'Unavailable (no income recorded)';
     for(const [label,value] of [['Total income',money(totalIncome)],['Total expenses',money(totalExpenses)],['Net cash flow',money(net)],['Savings rate',savingsRate],['Budget(s) in report period',money(budget)]]){const y=doc.y;doc.font('Helvetica').fontSize(10).fillColor(muted).text(label,48,y,{width:250});doc.fillColor(ink).text(value,300,y,{width:247,align:'right'});doc.y=y+16;}
     function section(title,rows,cols){if(doc.y>690)doc.addPage();doc.moveDown(.8).font('Helvetica-Bold').fontSize(13).fillColor(ink).text(title);doc.moveDown(.35);const widths=cols.map(()=> (doc.page.width-doc.page.margins.left-doc.page.margins.right)/cols.length);function header(){const y=doc.y;doc.font('Helvetica-Bold').fontSize(8).fillColor(green);cols.forEach((c,i)=>doc.text(c,doc.page.margins.left+widths.slice(0,i).reduce((a,b)=>a+b,0),y,{width:widths[i],lineBreak:false}));doc.y=y+14;}
       header();for(const row of rows){if(doc.y>740){doc.addPage();header();}const y=doc.y;doc.font('Helvetica').fontSize(8).fillColor(ink);cols.forEach((c,i)=>doc.text(String(row[c]??''),doc.page.margins.left+widths.slice(0,i).reduce((a,b)=>a+b,0),y,{width:widths[i],height:30,ellipsis:true,lineBreak:false}));doc.y=y+13;doc.strokeColor('#e1e9e5').moveTo(doc.page.margins.left,doc.y).lineTo(doc.page.width-doc.page.margins.right,doc.y).stroke();doc.moveDown(.3);}}
