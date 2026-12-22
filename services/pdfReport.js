@@ -1,9 +1,12 @@
 const PDFDocument = require('pdfkit');
 const { formatPercent } = require('../lib/formatNumbers');
-const money = (value) => `$${Number(value || 0).toFixed(2)}`;
+function formatMoney(value, currency = 'USD') {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency, currencyDisplay: 'code' }).format(Number(value || 0));
+}
 
-function buildPdfReport({ period, expenses, incomes, budget, categories, goals }) {
+function buildPdfReport({ period, expenses, incomes, budget, categories, goals, currency = 'USD' }) {
   return new Promise((resolve, reject) => {
+    const money = (value) => formatMoney(value, currency);
     const doc=new PDFDocument({margin:48,size:'A4',bufferPages:true}),chunks=[];
     doc.on('data',chunk=>chunks.push(chunk));doc.on('error',reject);doc.on('end',()=>resolve(Buffer.concat(chunks)));
     const green='#087f5b',ink='#18332d',muted='#63736e';
@@ -22,4 +25,4 @@ function buildPdfReport({ period, expenses, incomes, budget, categories, goals }
     doc.end();
   });
 }
-module.exports={buildPdfReport};
+module.exports={buildPdfReport,formatMoney};

@@ -1,7 +1,11 @@
-export const CURRENCY = 'USD'
+export const SUPPORTED_CURRENCIES = ['USD', 'INR', 'EUR', 'GBP', 'AED', 'JPY', 'CAD', 'AUD']
+export let CURRENCY = 'USD'
 
 const formatters = new Map()
 const axisFormatters = new Map()
+export function setCurrency(currency) {
+  CURRENCY = SUPPORTED_CURRENCIES.includes(currency) ? currency : 'USD'
+}
 function getFormatters() {
   if (!formatters.has(CURRENCY)) {
     formatters.set(CURRENCY, {
