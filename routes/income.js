@@ -46,8 +46,25 @@ function rangeFilter({ category, month, year, from, to }) {
 router.get('/', asyncHandler(async (req, res) => {
   const { filter, error } = rangeFilter(req.query);
   if (error) return res.status(400).json({ error });
-  const incomes = await getDb().collection('incomes').find({ userId: userRef(req.session.userId), ...filter }).sort({ date: -1, _id: -1 }).toArray();
-  res.json({ incomes: incomes.map(apiDoc) });
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search.length > 100) return res.status(400).json({ error: 'Search text must be 100 characters or fewer.' });
+  const match = { userId: userRef(req.session.userId), ...filter };
+  if (search) match.title = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+  const collection = getDb().collection('incomes');
+  if (req.query.page === undefined && req.query.pageSize === undefined) {
+    const incomes = await collection.find(match).sort({ date: -1, _id: -1 }).toArray();
+    return res.json({ incomes: incomes.map(apiDoc) });
+  }
+  const page = Number(req.query.page ?? 1), pageSize = Number(req.query.pageSize ?? 25);
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    return res.status(400).json({ error: 'Invalid page or page size.' });
+  }
+  const [incomes, total, totals] = await Promise.all([
+    collection.find(match).sort({ date: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),
+    collection.countDocuments(match),
+    collection.aggregate([{ $match: match }, { $group: { _id: null, amount: { $sum: '$amount' } } }]).toArray(),
+  ]);
+  res.json({ incomes: incomes.map(apiDoc), page, pageSize, total, totalAmount: Math.round((totals[0]?.amount || 0) * 100) / 100 });
 }));
 router.post('/', asyncHandler(async (req, res) => {
   const { value, error } = validate(req.body);

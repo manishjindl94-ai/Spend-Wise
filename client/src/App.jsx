@@ -1,9 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout.jsx'
 const Overview = lazy(() => import('./pages/Overview.jsx'))
 const Transactions = lazy(() => import('./pages/Transactions.jsx'))
-const Income = lazy(() => import('./pages/Income.jsx'))
 const Recurring = lazy(() => import('./pages/Recurring.jsx'))
 const Budgets = lazy(() => import('./pages/Budgets.jsx'))
 const SavingsGoals = lazy(() => import('./pages/SavingsGoals.jsx'))
@@ -24,7 +23,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route index element={<Overview />} />
           <Route path="transactions" element={<Transactions />} />
-          <Route path="income" element={<Income />} />
+          <Route path="income" element={<Navigate to="/transactions?type=income" replace />} />
           <Route path="recurring" element={<Recurring />} />
           <Route path="budgets" element={<Budgets />} />
           <Route path="goals" element={<SavingsGoals />} />

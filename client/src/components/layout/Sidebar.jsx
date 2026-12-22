@@ -1,11 +1,10 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, ArrowLeftRight, Target, PiggyBank, ChartColumn, Settings, Wallet, X, TrendingUp, Repeat2, FileText } from 'lucide-react'
+import { LayoutDashboard, ArrowLeftRight, Target, PiggyBank, ChartColumn, Settings, Wallet, X, Repeat2, FileText } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { to: '/income', label: 'Income', icon: TrendingUp },
   { to: '/recurring', label: 'Recurring', icon: Repeat2 },
   { to: '/budgets', label: 'Budgets', icon: Target },
   { to: '/goals', label: 'Savings Goals', icon: PiggyBank },

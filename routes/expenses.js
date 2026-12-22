@@ -4,6 +4,15 @@ const asyncHandler = require('../middleware/asyncHandler');
 const { validDate, amountValue, parseId, apiDoc } = require('../lib/validation');
 const router = express.Router();
 const CATEGORIES = ['Food', 'Transportation', 'Shopping', 'Education', 'Entertainment', 'Healthcare', 'Other'];
+// Both transaction collections contribute to the year picker.
+router.get('/transaction-years', asyncHandler(async (req, res) => {
+  const userId = userRef(req.session.userId);
+  const years = await Promise.all(['expenses', 'incomes'].map((name) => getDb().collection(name).aggregate([
+    { $match: { userId, date: { $type: 'string', $regex: /^\d{4}-\d{2}-\d{2}/ } } },
+    { $group: { _id: { $substrBytes: ['$date', 0, 4] } } },
+  ]).toArray()));
+  res.json({ years: [...new Set(years.flat().map((row) => row._id))].sort().reverse() });
+}));
 function validate(body = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) body = {};
   const title = typeof body.title === 'string' ? body.title.trim() : '';
@@ -23,9 +32,14 @@ router.get('/', asyncHandler(async (req, res) => {
   if (category && category !== 'All' && !CATEGORIES.includes(category)) return res.status(400).json({ error: 'Unknown category.' });
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   if (search.length > 100) return res.status(400).json({ error: 'Search text must be 100 characters or fewer.' });
+  const { from, to } = req.query;
+  if ((from !== undefined && !validDate(from)) || (to !== undefined && !validDate(to)) || (from && to && from > to)) {
+    return res.status(400).json({ error: 'Enter a valid date range.' });
+  }
   const page = Number(req.query.page ?? 1), pageSize = Number(req.query.pageSize ?? 25);
   if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return res.status(400).json({ error: 'Invalid page or page size.' });
   const filter = { userId: userRef(req.session.userId), ...(category && category !== 'All' ? { category } : {}), ...(search ? { title: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } } : {}) };
+  if (from || to) filter.date = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) };
   const db = getDb().collection('expenses');
   const [expenses, total, totalRows] = await Promise.all([
     db.find(filter).sort({ date: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).toArray(),

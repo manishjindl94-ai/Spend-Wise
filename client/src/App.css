@@ -49,6 +49,16 @@
 .action-icon-button:hover, .action-icon-button:focus-visible { color: var(--brand); border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--surface)); }
 .action-icon-button--danger:hover, .action-icon-button--danger:focus-visible { color: var(--expense); border-color: var(--expense); background: color-mix(in srgb, var(--expense) 12%, var(--surface)); }
 .action-icon-button:disabled { opacity: .5; cursor: wait; }
+.transaction-table-row, .transaction-table-head { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1fr) auto; align-items: center; gap: .75rem; }
+.transaction-table { container-type: inline-size; }
+.transaction-cell-label { display: none; }
+@container (max-width: 650px) {
+  .transaction-cell-label { display: inline; }
+  .transaction-table-row { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .transaction-table-row > :nth-child(4) { grid-column: 2; grid-row: 1; }
+  .transaction-table-row > :nth-child(5) { grid-column: 2; grid-row: 2 / 4; }
+  .transaction-table-head { display: none; }
+}
 
 @media (max-width: 639px) {
   .app-chart .recharts-cartesian-axis-tick-value, .chart-frame .recharts-cartesian-axis-tick-value { font-size: 10px; }
