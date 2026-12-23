@@ -49,8 +49,10 @@ export default function CategoryBreakdown({ byCategory, month, year }) {
         </div>
       </div>
       <ul className="mt-3 space-y-1" aria-label="Category spending legend">
-        {data.map((item, index) => <li key={item.name} onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(null)}
-          className={'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-sm ' + (active === index ? 'bg-surface2' : '')}>
+        {data.map((item, index) => <li key={item.name} tabIndex={0} onFocus={() => setActive(index)} onBlur={() => setActive(null)}
+          onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(null)}
+          style={{ '--row-accent': categoryTone(item.name) }}
+          className={'category-legend-row flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-sm ' + (active === index ? 'is-highlighted' : '')}>
           <span className="size-2.5 shrink-0 rounded-full" style={{ background: categoryTone(item.name) }}/>
           <span className="min-w-0 flex-1 font-medium">{item.name}</span>
           <span className="text-xs tabular-nums text-muted">{percent(item.value / total * 100)}</span>

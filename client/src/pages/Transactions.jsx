@@ -34,7 +34,7 @@ export default function Transactions() {
   const type = transactionType(params.get('type'))
   const [selectedCategory, setCategory] = useState('All')
   const category = categoriesFor(type).includes(selectedCategory) ? selectedCategory : 'All'
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(() => (params.get('search') || '').slice(0, 100))
   const [month, setMonth] = useState('')
   const [transactionYears, setTransactionYears] = useState([])
   const [yearsError, setYearsError] = useState(false)

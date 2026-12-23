@@ -8,6 +8,7 @@ import CategoryBreakdown from '../components/dashboard/CategoryBreakdown.jsx'
 import RecentTransactions from '../components/dashboard/RecentTransactions.jsx'
 import BudgetProgress from '../components/dashboard/BudgetProgress.jsx'
 import DashboardSignals from '../components/dashboard/DashboardSignals.jsx'
+import QuickActions from '../components/dashboard/QuickActions.jsx'
 
 export default function Overview() {
   const { refreshUser } = useAuth()
@@ -49,6 +50,7 @@ export default function Overview() {
   return (
     <div className="financial-visuals space-y-5">
       <SummaryCards summary={dashboard.summary} trend={dashboard.trend} />
+      <QuickActions />
       <div className="dashboard-charts grid items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-12">
         <div className="min-w-0 xl:col-span-3"><CategoryBreakdown byCategory={dashboard.byCategory} month={dashboard.summary.month} year={dashboard.summary.year} /></div>
         <div className="min-w-0 xl:col-span-6"><CashflowChart trend={dashboard.trend} /></div>
