@@ -15,9 +15,9 @@ export default function AppLayout() {
   return (
     <div className="app-shell">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
-      <div className="min-h-screen md:pl-[84px] xl:pl-[264px]">
+      <div className="min-h-screen md:pl-[84px] lg:pl-[244px]">
         <Header onMenu={() => setMenuOpen(true)} />
-        <main className="app-content mx-auto w-full max-w-[1560px] px-4 py-6 sm:px-7 sm:py-8 lg:px-10 xl:px-12">
+        <main className="app-content mx-auto w-full max-w-[1560px] px-4 pb-8 pt-3 sm:px-6 lg:px-5 xl:px-7">
           <Outlet />
         </main>
       </div>

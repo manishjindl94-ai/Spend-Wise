@@ -8,7 +8,6 @@ import CategoryBreakdown from '../components/dashboard/CategoryBreakdown.jsx'
 import RecentTransactions from '../components/dashboard/RecentTransactions.jsx'
 import BudgetProgress from '../components/dashboard/BudgetProgress.jsx'
 import DashboardSignals from '../components/dashboard/DashboardSignals.jsx'
-import DashboardWelcome from '../components/dashboard/DashboardWelcome.jsx'
 
 export default function Overview() {
   const { refreshUser } = useAuth()
@@ -49,13 +48,12 @@ export default function Overview() {
 
   return (
     <div className="financial-visuals space-y-5">
-      <DashboardWelcome/>
       <SummaryCards summary={dashboard.summary} trend={dashboard.trend} />
-      <div className="dashboard-charts grid items-start gap-5 lg:grid-cols-5">
-        <div className="min-w-0 lg:col-span-3"><CashflowChart trend={dashboard.trend} /></div>
-        <div className="min-w-0 lg:col-span-2"><CategoryBreakdown byCategory={dashboard.byCategory} month={dashboard.summary.month} year={dashboard.summary.year} /></div>
+      <div className="dashboard-charts grid items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-3"><CategoryBreakdown byCategory={dashboard.byCategory} month={dashboard.summary.month} year={dashboard.summary.year} /></div>
+        <div className="min-w-0 xl:col-span-6"><CashflowChart trend={dashboard.trend} /></div>
+        <div className="min-w-0 lg:col-span-2 xl:col-span-3"><RecentTransactions recent={dashboard.recent} transactions={dashboard.recentTransactions} compact /></div>
       </div>
-      <RecentTransactions recent={dashboard.recent} transactions={dashboard.recentTransactions} />
       <BudgetProgress summary={dashboard.summary} />
       <DashboardSignals alerts={dashboard.categoryBudgetAlerts} upcoming={dashboard.upcomingRecurring} />
     </div>

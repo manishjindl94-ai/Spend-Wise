@@ -1,8 +1,14 @@
 import { useState } from 'react'
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import Card, { CardHeader } from '../ui/Card.jsx'
-import { CATEGORIES, INCOME_ONLY_CATEGORIES } from '../../data/categories.js'
+import { EXPENSE_CATEGORIES, INCOME_ONLY_CATEGORIES } from '../../data/categories.js'
 import { money, moneyCompact, monthDate, percent } from '../../lib/format.js'
+
+const CATEGORY_TONES = [
+  'var(--chart-purple)', 'var(--chart-pink)', 'var(--chart-cyan)',
+  '#a75fe5', '#dc76d4', '#7765d9', 'var(--brand-lavender)',
+]
+const categoryTone = (name) => CATEGORY_TONES[EXPENSE_CATEGORIES.indexOf(name)] || 'var(--brand-lavender)'
 
 function CategoryTooltip({ active, payload, total }) {
   if (!active || !payload?.length) return null
@@ -24,15 +30,15 @@ export default function CategoryBreakdown({ byCategory, month, year }) {
   const focus = active === null ? null : data[active]
   const centerValue = focus?.value ?? total
   const fullValue = money(centerValue)
-  return <Card delay={260} className="p-4 sm:p-5">
+  return <Card delay={260} className="overview-category h-full p-4 sm:p-5">
     <CardHeader title="Spending by category" subtitle={monthDate(year, month) + ' · Total ' + money(total)}/>
     {!data.length ? <div className="chart-empty-state min-h-[220px]"><div><p className="font-medium text-ink">No expenses this month</p><p className="mt-1 text-sm text-muted">Add an expense to see category spending.</p></div></div> : <>
-      <div className="relative mx-auto h-[220px] w-full max-w-[260px]">
+      <div className="category-donut relative mx-auto h-[220px] w-full max-w-[260px]">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <PieChart>
             <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="60%" outerRadius="89%"
-              paddingAngle={0} stroke="none" onMouseEnter={(_, index) => setActive(index)} onMouseLeave={() => setActive(null)}>
-              {data.map((item, index) => <Cell key={item.name} fill={CATEGORIES[item.name]?.color || 'var(--brand)'} fillOpacity={active === null || active === index ? 1 : 0.4}/>)}
+              paddingAngle={data.length > 1 ? 2 : 0} cornerRadius={4} stroke="none" onMouseEnter={(_, index) => setActive(index)} onMouseLeave={() => setActive(null)}>
+              {data.map((item, index) => <Cell key={item.name} fill={categoryTone(item.name)} fillOpacity={active === null || active === index ? 1 : 0.4}/>)}
             </Pie>
             <Tooltip content={<CategoryTooltip total={total}/>} wrapperStyle={{ zIndex: 5 }}/>
           </PieChart>
@@ -45,7 +51,7 @@ export default function CategoryBreakdown({ byCategory, month, year }) {
       <ul className="mt-3 space-y-1" aria-label="Category spending legend">
         {data.map((item, index) => <li key={item.name} onMouseEnter={() => setActive(index)} onMouseLeave={() => setActive(null)}
           className={'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-sm ' + (active === index ? 'bg-surface2' : '')}>
-          <span className="size-2.5 shrink-0 rounded-full" style={{ background: CATEGORIES[item.name]?.color || 'var(--brand)' }}/>
+          <span className="size-2.5 shrink-0 rounded-full" style={{ background: categoryTone(item.name) }}/>
           <span className="min-w-0 flex-1 font-medium">{item.name}</span>
           <span className="text-xs tabular-nums text-muted">{percent(item.value / total * 100)}</span>
           <span className="ml-auto text-right font-semibold tabular-nums">{money(item.value)}</span>
